@@ -22,7 +22,7 @@ input{width:100%;padding:12px;margin:7px 0;border:1px solid #ddd;border-radius:8
 .cart-item{padding:9px;border-bottom:1px solid #eee}
 .admin{border:2px solid #e88eae}
 .password-box{border:1px solid #e88eae}
-.hidden{display:none}
+.hidden{display:none!important}
 footer{text-align:center;padding:25px;color:#888}
 </style>
 </head>
@@ -51,7 +51,7 @@ footer{text-align:center;padding:25px;color:#888}
 <button onclick="submitOrder()">ثبت سفارش در واتساپ</button>
 </section>
 
-<section class="admin">
+<section class="admin hidden" id="adminSection">
 <h2>🔐 مدیریت فروشگاه</h2>
 
 <div id="loginBox">
@@ -66,7 +66,7 @@ footer{text-align:center;padding:25px;color:#888}
 
 <div class="password-box">
 <h3>🔑 تغییر رمز مدیر</h3>
-<p>رمز جدیدت را دو بار وارد کن. حداقل ۸ کاراکتر باشد.</p>
+<p>رمز جدید حداقل ۸ کاراکتر باشد.</p>
 <input id="newPassword" type="password" placeholder="رمز جدید">
 <input id="confirmPassword" type="password" placeholder="تکرار رمز جدید">
 <button onclick="changePassword()">ثبت رمز جدید</button>
@@ -96,6 +96,9 @@ const SUPABASE_URL = "https://hopdcsddunxrzxlsgngv.supabase.co";
 const SUPABASE_KEY = "sb_publishable_p-B1ZmXv2fYO2TDgSPEHMA_477vipp_";
 const WHATSAPP_NUMBER = "989381583275";
 const ADMIN_ID = "b04a86fd-4e34-4e8b-9e72-9abbad172742";
+
+const IS_ADMIN_PAGE =
+ new URLSearchParams(window.location.search).get("admin")==="1";
 
 const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
@@ -167,33 +170,43 @@ function submitOrder(){
  const name=document.getElementById("customer").value.trim();
  const phone=document.getElementById("phone").value.trim();
  const address=document.getElementById("address").value.trim();
+
  if(!cart.length){alert("سبد خرید خالی است.");return;}
  if(!name||!phone||!address){alert("لطفاً همه اطلاعات را وارد کنید.");return;}
  if(!/^09\d{9}$/.test(phone)){alert("شماره موبایل را درست وارد کنید.");return;}
+
  let order="سلام، سفارش جدید دارم 🌸\n";
  order+="نام: "+name+"\nشماره: "+phone+"\nآدرس: "+address+"\n\n";
+
  cart.forEach(p=>{
   order+=p.name+" × "+p.quantity+" = "+
   (Number(p.price)*p.quantity).toLocaleString("fa-IR")+" تومان\n";
  });
+
  const total=cart.reduce((s,p)=>s+Number(p.price)*p.quantity,0);
  order+="\nمبلغ کل: "+total.toLocaleString("fa-IR")+" تومان";
+
  window.open("https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(order),"_blank");
 }
 
-// ورود مدیر
 async function login(){
+ if(!IS_ADMIN_PAGE)return;
+
  const email=document.getElementById("email").value.trim();
  const password=document.getElementById("password").value;
  const msg=document.getElementById("loginMessage");
+
  msg.textContent="در حال ورود...";
+
  try{
   const {data,error}=await db.auth.signInWithPassword({email,password});
   if(error)throw error;
+
   if(data.user.id!==ADMIN_ID){
    await db.auth.signOut();
    throw new Error("این حساب اجازه مدیریت ندارد.");
   }
+
   showAdmin();
  }catch(e){
   msg.textContent=e.message||"ورود ناموفق بود.";
@@ -201,17 +214,26 @@ async function login(){
 }
 
 function showAdmin(){
+ if(!IS_ADMIN_PAGE)return;
+
+ document.getElementById("adminSection").classList.remove("hidden");
  document.getElementById("loginBox").classList.add("hidden");
  document.getElementById("adminPanel").classList.remove("hidden");
  showAdminProducts();
 }
 
 async function checkSession(){
+ if(!IS_ADMIN_PAGE)return;
+
+ document.getElementById("adminSection").classList.remove("hidden");
+
  const {data}=await db.auth.getSession();
- if(data.session && data.session.user.id===ADMIN_ID)showAdmin();
+
+ if(data.session && data.session.user.id===ADMIN_ID){
+  showAdmin();
+ }
 }
 
-// تغییر رمز مدیر
 async function changePassword(){
  const p1=document.getElementById("newPassword").value;
  const p2=document.getElementById("confirmPassword").value;
@@ -221,15 +243,18 @@ async function changePassword(){
   msg.textContent="رمز باید حداقل ۸ کاراکتر باشد.";
   return;
  }
+
  if(p1!==p2){
   msg.textContent="دو رمز واردشده یکسان نیستند.";
   return;
  }
 
  msg.textContent="در حال تغییر رمز...";
+
  try{
   const {data}=await db.auth.getSession();
-  if(!data.session || data.session.user.id!==ADMIN_ID){
+
+  if(!data.session||data.session.user.id!==ADMIN_ID){
    throw new Error("نشست مدیر معتبر نیست. دوباره وارد شو.");
   }
 
@@ -246,6 +271,7 @@ async function changePassword(){
 
 async function logout(){
  await db.auth.signOut();
+
  document.getElementById("adminPanel").classList.add("hidden");
  document.getElementById("loginBox").classList.remove("hidden");
  document.getElementById("password").value="";
@@ -253,7 +279,10 @@ async function logout(){
 
 function showAdminProducts(){
  const box=document.getElementById("adminProducts");
- if(!box||document.getElementById("adminPanel").classList.contains("hidden"))return;
+
+ if(!box||!IS_ADMIN_PAGE||
+ document.getElementById("adminPanel").classList.contains("hidden"))return;
+
  box.innerHTML=products.map(p=>`
   <div class="cart-item">
    <b>${safe(p.name)}</b> - ${Number(p.price).toLocaleString("fa-IR")} تومان
@@ -266,6 +295,7 @@ function showAdminProducts(){
 function editProduct(id){
  const p=products.find(x=>Number(x.id)===id);
  if(!p)return;
+
  editingId=id;
  document.getElementById("productName").value=p.name;
  document.getElementById("productPrice").value=p.price;
@@ -292,28 +322,38 @@ async function saveProduct(){
  }
 
  msg.textContent="در حال ذخیره...";
+
  try{
   const {data:sessionData}=await db.auth.getSession();
+
   if(!sessionData.session||sessionData.session.user.id!==ADMIN_ID)
    throw new Error("ابتدا وارد حساب مدیر شو.");
 
   let imageUrl=null;
+
   if(file){
    if(!file.type.startsWith("image/"))throw new Error("فقط عکس انتخاب کن.");
+
    const ext=file.name.split(".").pop().replace(/[^a-zA-Z0-9]/g,"");
    const path=Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
+
    const {error:uploadError}=await db.storage.from("product-images")
     .upload(path,file,{upsert:false});
+
    if(uploadError)throw uploadError;
+
    imageUrl=db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
   }
 
   let result;
+
   if(editingId){
    const old=products.find(p=>Number(p.id)===editingId);
+
    result=await db.from("products").update({
     name,price,image_url:imageUrl||old.image_url
    }).eq("id",editingId);
+
   }else{
    result=await db.from("products").insert({
     name,price,image_url:imageUrl
@@ -321,9 +361,11 @@ async function saveProduct(){
   }
 
   if(result.error)throw result.error;
+
   cancelEdit();
   msg.textContent="محصول با موفقیت ذخیره شد ❤️";
   await loadProducts();
+
  }catch(e){
   msg.textContent="خطا: "+(e.message||"ذخیره انجام نشد.");
  }
@@ -331,13 +373,18 @@ async function saveProduct(){
 
 async function deleteProduct(id){
  if(!confirm("این محصول حذف شود؟"))return;
+
  try{
   const {data}=await db.auth.getSession();
+
   if(!data.session||data.session.user.id!==ADMIN_ID)
    throw new Error("دسترسی مدیر تأیید نشد.");
+
   const {error}=await db.from("products").delete().eq("id",id);
   if(error)throw error;
+
   await loadProducts();
+
  }catch(e){
   alert("خطا در حذف محصول: "+e.message);
  }
@@ -346,7 +393,11 @@ async function deleteProduct(id){
 db.auth.onAuthStateChange((event,session)=>{
  if(!session){
   document.getElementById("adminPanel").classList.add("hidden");
-  document.getElementById("loginBox").classList.remove("hidden");
+
+  if(IS_ADMIN_PAGE){
+   document.getElementById("adminSection").classList.remove("hidden");
+   document.getElementById("loginBox").classList.remove("hidden");
+  }
  }
 });
 
@@ -354,5 +405,4 @@ loadProducts();
 checkSession();
 </script>
 </body>
-                                          </html>
-                                          
+</html>
