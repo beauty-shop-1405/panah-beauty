@@ -15,12 +15,13 @@ h2{color:#c45c83}
 button{border:0;border-radius:9px;padding:11px 15px;background:#d96e96;color:white;font-size:14px;margin:4px;cursor:pointer}
 input{width:100%;padding:12px;margin:7px 0;border:1px solid #ddd;border-radius:8px;font-size:15px}
 .products{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:15px}
-.card,.cart,.checkout,.admin{background:white;border-radius:14px;padding:14px;margin-top:18px;box-shadow:0 2px 10px #0001}
+.card,.cart,.checkout,.admin,.password-box{background:white;border-radius:14px;padding:14px;margin-top:18px;box-shadow:0 2px 10px #0001}
 .card{text-align:center}
 .card img{width:100%;height:155px;object-fit:contain;border-radius:10px}
 .price{color:#c45c83;font-weight:bold}
 .cart-item{padding:9px;border-bottom:1px solid #eee}
 .admin{border:2px solid #e88eae}
+.password-box{border:1px solid #e88eae}
 .hidden{display:none}
 footer{text-align:center;padding:25px;color:#888}
 </style>
@@ -52,6 +53,7 @@ footer{text-align:center;padding:25px;color:#888}
 
 <section class="admin">
 <h2>🔐 مدیریت فروشگاه</h2>
+
 <div id="loginBox">
 <p>ورود مدیر فروشگاه</p>
 <input id="email" type="email" placeholder="ایمیل مدیر">
@@ -61,6 +63,16 @@ footer{text-align:center;padding:25px;color:#888}
 </div>
 
 <div id="adminPanel" class="hidden">
+
+<div class="password-box">
+<h3>🔑 تغییر رمز مدیر</h3>
+<p>رمز جدیدت را دو بار وارد کن. حداقل ۸ کاراکتر باشد.</p>
+<input id="newPassword" type="password" placeholder="رمز جدید">
+<input id="confirmPassword" type="password" placeholder="تکرار رمز جدید">
+<button onclick="changePassword()">ثبت رمز جدید</button>
+<p id="passwordMessage"></p>
+</div>
+
 <h3>افزودن یا ویرایش محصول</h3>
 <input id="productName" placeholder="نام محصول">
 <input id="productPrice" type="number" placeholder="قیمت به تومان">
@@ -69,6 +81,7 @@ footer{text-align:center;padding:25px;color:#888}
 <button onclick="saveProduct()">ذخیره محصول</button>
 <button onclick="cancelEdit()">لغو ویرایش</button>
 <p id="adminMessage"></p>
+
 <h3>محصولات ثبت‌شده</h3>
 <div id="adminProducts"></div>
 <button onclick="logout()">خروج از پنل مدیریت</button>
@@ -198,6 +211,39 @@ async function checkSession(){
  if(data.session && data.session.user.id===ADMIN_ID)showAdmin();
 }
 
+// تغییر رمز مدیر
+async function changePassword(){
+ const p1=document.getElementById("newPassword").value;
+ const p2=document.getElementById("confirmPassword").value;
+ const msg=document.getElementById("passwordMessage");
+
+ if(p1.length<8){
+  msg.textContent="رمز باید حداقل ۸ کاراکتر باشد.";
+  return;
+ }
+ if(p1!==p2){
+  msg.textContent="دو رمز واردشده یکسان نیستند.";
+  return;
+ }
+
+ msg.textContent="در حال تغییر رمز...";
+ try{
+  const {data}=await db.auth.getSession();
+  if(!data.session || data.session.user.id!==ADMIN_ID){
+   throw new Error("نشست مدیر معتبر نیست. دوباره وارد شو.");
+  }
+
+  const {error}=await db.auth.updateUser({password:p1});
+  if(error)throw error;
+
+  msg.textContent="رمز عبور با موفقیت تغییر کرد ❤️";
+  document.getElementById("newPassword").value="";
+  document.getElementById("confirmPassword").value="";
+ }catch(e){
+  msg.textContent="خطا: "+(e.message||"تغییر رمز انجام نشد.");
+ }
+}
+
 async function logout(){
  await db.auth.signOut();
  document.getElementById("adminPanel").classList.add("hidden");
@@ -239,10 +285,12 @@ async function saveProduct(){
  const name=document.getElementById("productName").value.trim();
  const price=Number(document.getElementById("productPrice").value);
  const file=document.getElementById("productImage").files[0];
+
  if(!name||!price||price<1){
   msg.textContent="نام و قیمت محصول را درست وارد کن.";
   return;
  }
+
  msg.textContent="در حال ذخیره...";
  try{
   const {data:sessionData}=await db.auth.getSession();
@@ -271,6 +319,7 @@ async function saveProduct(){
     name,price,image_url:imageUrl
    });
   }
+
   if(result.error)throw result.error;
   cancelEdit();
   msg.textContent="محصول با موفقیت ذخیره شد ❤️";
@@ -305,4 +354,5 @@ loadProducts();
 checkSession();
 </script>
 </body>
-</html>
+                                          </html>
+                                          
