@@ -3,23 +3,25 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beauty Shop</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Tahoma;background:#fff7fa;color:#333}
-header{background:#e88eae;color:white;text-align:center;padding:25px}
-main{max-width:1000px;margin:auto;padding:18px}
+header{background:#e88eae;color:white;text-align:center;padding:22px}
+main{max-width:1000px;margin:auto;padding:16px}
 h2{color:#c45c83}
-.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:15px}
-.card{background:white;border-radius:14px;padding:12px;box-shadow:0 2px 10px #0001;text-align:center}
-.card img{width:100%;height:155px;object-fit:cover;border-radius:10px}
-.card h3{font-size:16px}
-.price{color:#c45c83;font-weight:bold}
-button{border:0;border-radius:9px;padding:11px 15px;background:#d96e96;color:white;font-size:14px}
-.cart,.checkout{background:white;padding:16px;border-radius:14px;margin-top:22px;box-shadow:0 2px 10px #0001}
+button{border:0;border-radius:9px;padding:11px 15px;background:#d96e96;color:white;font-size:14px;margin:4px;cursor:pointer}
 input{width:100%;padding:12px;margin:7px 0;border:1px solid #ddd;border-radius:8px;font-size:15px}
-.cart-item{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #eee}
+.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:15px}
+.card,.cart,.checkout,.admin{background:white;border-radius:14px;padding:14px;margin-top:18px;box-shadow:0 2px 10px #0001}
+.card{text-align:center}
+.card img{width:100%;height:155px;object-fit:contain;border-radius:10px}
+.price{color:#c45c83;font-weight:bold}
+.cart-item{padding:9px;border-bottom:1px solid #eee}
+.admin{border:2px solid #e88eae}
+.hidden{display:none}
 footer{text-align:center;padding:25px;color:#888}
 </style>
 </head>
@@ -47,6 +49,31 @@ footer{text-align:center;padding:25px;color:#888}
 <input id="address" placeholder="آدرس کامل">
 <button onclick="submitOrder()">ثبت سفارش در واتساپ</button>
 </section>
+
+<section class="admin">
+<h2>🔐 مدیریت فروشگاه</h2>
+<div id="loginBox">
+<p>ورود مدیر فروشگاه</p>
+<input id="email" type="email" placeholder="ایمیل مدیر">
+<input id="password" type="password" placeholder="رمز عبور">
+<button onclick="login()">ورود به پنل مدیریت</button>
+<p id="loginMessage"></p>
+</div>
+
+<div id="adminPanel" class="hidden">
+<h3>افزودن یا ویرایش محصول</h3>
+<input id="productName" placeholder="نام محصول">
+<input id="productPrice" type="number" placeholder="قیمت به تومان">
+<label>عکس محصول از گوشی:</label>
+<input id="productImage" type="file" accept="image/*">
+<button onclick="saveProduct()">ذخیره محصول</button>
+<button onclick="cancelEdit()">لغو ویرایش</button>
+<p id="adminMessage"></p>
+<h3>محصولات ثبت‌شده</h3>
+<div id="adminProducts"></div>
+<button onclick="logout()">خروج از پنل مدیریت</button>
+</div>
+</section>
 </main>
 
 <footer>Beauty Shop 💗</footer>
@@ -55,46 +82,44 @@ footer{text-align:center;padding:25px;color:#888}
 const SUPABASE_URL = "https://hopdcsddunxrzxlsgngv.supabase.co";
 const SUPABASE_KEY = "sb_publishable_p-B1ZmXv2fYO2TDgSPEHMA_477vipp_";
 const WHATSAPP_NUMBER = "989381583275";
+const ADMIN_ID = "b04a86fd-4e34-4e8b-9e72-9abbad172742";
 
-let products = [];
-let cart = [];
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let products=[];
+let cart=[];
+let editingId=null;
+
+function safe(v){
+ return String(v??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ })[c]);
+}
 
 async function loadProducts(){
  const box=document.getElementById("products");
  try{
-  const response=await fetch(
-   SUPABASE_URL+"/rest/v1/products?select=id,name,price,image_url&order=created_at.desc",
-   {headers:{
-    "apikey":SUPABASE_KEY,
-    "Authorization":"Bearer "+SUPABASE_KEY
-   }}
-  );
-  if(!response.ok) throw new Error();
-  products=await response.json();
-
-  if(products.length===0){
+  const {data,error}=await db.from("products")
+   .select("*").order("created_at",{ascending:false});
+  if(error)throw error;
+  products=data||[];
+  if(!products.length){
    box.innerHTML="هنوز محصولی اضافه نشده است.";
-   return;
+  }else{
+   box.innerHTML=products.map(p=>`
+    <div class="card">
+     ${p.image_url?`<img src="${safe(p.image_url)}" alt="${safe(p.name)}">`:""}
+     <h3>${safe(p.name)}</h3>
+     <p class="price">${Number(p.price).toLocaleString("fa-IR")} تومان</p>
+     <button onclick="addToCart(${Number(p.id)})">افزودن به سبد خرید</button>
+    </div>
+   `).join("");
   }
-
-  box.innerHTML=products.map(p=>`
-   <div class="card">
-    <img src="${safe(p.image_url||'')}" alt="${safe(p.name)}"
-    onerror="this.style.display='none'">
-    <h3>${safe(p.name)}</h3>
-    <p class="price">${Number(p.price).toLocaleString('fa-IR')} تومان</p>
-    <button onclick="addToCart(${Number(p.id)})">افزودن به سبد خرید</button>
-   </div>
-  `).join("");
+  showCart();
+  showAdminProducts();
  }catch(e){
-  box.innerHTML="خطا در دریافت محصولات. تنظیمات اتصال را بررسی کنید.";
+  box.innerHTML="خطا در دریافت محصولات.";
  }
-}
-
-function safe(value){
- return String(value??"").replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
- })[c]);
 }
 
 function addToCart(id){
@@ -113,44 +138,171 @@ function removeItem(id){
 
 function showCart(){
  const box=document.getElementById("cart");
- if(cart.length===0)box.innerHTML="سبد خرید خالی است.";
+ if(!cart.length)box.innerHTML="سبد خرید خالی است.";
  else box.innerHTML=cart.map(p=>`
   <div class="cart-item">
-   <span>${safe(p.name)} × ${p.quantity}</span>
-   <span>${(Number(p.price)*p.quantity).toLocaleString('fa-IR')} تومان
-   <button onclick="removeItem(${Number(p.id)})">حذف</button></span>
+   ${safe(p.name)} × ${p.quantity}
+   <button onclick="removeItem(${Number(p.id)})">حذف</button>
+   ${(Number(p.price)*p.quantity).toLocaleString("fa-IR")} تومان
   </div>
  `).join("");
-
  const total=cart.reduce((s,p)=>s+Number(p.price)*p.quantity,0);
- document.getElementById("total").textContent=total.toLocaleString('fa-IR');
+ document.getElementById("total").textContent=total.toLocaleString("fa-IR");
 }
 
 function submitOrder(){
  const name=document.getElementById("customer").value.trim();
  const phone=document.getElementById("phone").value.trim();
  const address=document.getElementById("address").value.trim();
-
  if(!cart.length){alert("سبد خرید خالی است.");return;}
  if(!name||!phone||!address){alert("لطفاً همه اطلاعات را وارد کنید.");return;}
  if(!/^09\d{9}$/.test(phone)){alert("شماره موبایل را درست وارد کنید.");return;}
-
  let order="سلام، سفارش جدید دارم 🌸\n";
  order+="نام: "+name+"\nشماره: "+phone+"\nآدرس: "+address+"\n\n";
-
  cart.forEach(p=>{
   order+=p.name+" × "+p.quantity+" = "+
-  (Number(p.price)*p.quantity).toLocaleString('fa-IR')+" تومان\n";
+  (Number(p.price)*p.quantity).toLocaleString("fa-IR")+" تومان\n";
  });
-
  const total=cart.reduce((s,p)=>s+Number(p.price)*p.quantity,0);
- order+="\nمبلغ کل: "+total.toLocaleString('fa-IR')+" تومان";
-
- window.open("https://wa.me/"+WHATSAPP_NUMBER+
- "?text="+encodeURIComponent(order),"_blank");
+ order+="\nمبلغ کل: "+total.toLocaleString("fa-IR")+" تومان";
+ window.open("https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(order),"_blank");
 }
 
+// ورود مدیر
+async function login(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ const msg=document.getElementById("loginMessage");
+ msg.textContent="در حال ورود...";
+ try{
+  const {data,error}=await db.auth.signInWithPassword({email,password});
+  if(error)throw error;
+  if(data.user.id!==ADMIN_ID){
+   await db.auth.signOut();
+   throw new Error("این حساب اجازه مدیریت ندارد.");
+  }
+  showAdmin();
+ }catch(e){
+  msg.textContent=e.message||"ورود ناموفق بود.";
+ }
+}
+
+function showAdmin(){
+ document.getElementById("loginBox").classList.add("hidden");
+ document.getElementById("adminPanel").classList.remove("hidden");
+ showAdminProducts();
+}
+
+async function checkSession(){
+ const {data}=await db.auth.getSession();
+ if(data.session && data.session.user.id===ADMIN_ID)showAdmin();
+}
+
+async function logout(){
+ await db.auth.signOut();
+ document.getElementById("adminPanel").classList.add("hidden");
+ document.getElementById("loginBox").classList.remove("hidden");
+ document.getElementById("password").value="";
+}
+
+function showAdminProducts(){
+ const box=document.getElementById("adminProducts");
+ if(!box||document.getElementById("adminPanel").classList.contains("hidden"))return;
+ box.innerHTML=products.map(p=>`
+  <div class="cart-item">
+   <b>${safe(p.name)}</b> - ${Number(p.price).toLocaleString("fa-IR")} تومان
+   <button onclick="editProduct(${Number(p.id)})">ویرایش</button>
+   <button onclick="deleteProduct(${Number(p.id)})">حذف</button>
+  </div>
+ `).join("");
+}
+
+function editProduct(id){
+ const p=products.find(x=>Number(x.id)===id);
+ if(!p)return;
+ editingId=id;
+ document.getElementById("productName").value=p.name;
+ document.getElementById("productPrice").value=p.price;
+ document.getElementById("adminMessage").textContent="در حال ویرایش: "+p.name;
+}
+
+function cancelEdit(){
+ editingId=null;
+ document.getElementById("productName").value="";
+ document.getElementById("productPrice").value="";
+ document.getElementById("productImage").value="";
+ document.getElementById("adminMessage").textContent="";
+}
+
+async function saveProduct(){
+ const msg=document.getElementById("adminMessage");
+ const name=document.getElementById("productName").value.trim();
+ const price=Number(document.getElementById("productPrice").value);
+ const file=document.getElementById("productImage").files[0];
+ if(!name||!price||price<1){
+  msg.textContent="نام و قیمت محصول را درست وارد کن.";
+  return;
+ }
+ msg.textContent="در حال ذخیره...";
+ try{
+  const {data:sessionData}=await db.auth.getSession();
+  if(!sessionData.session||sessionData.session.user.id!==ADMIN_ID)
+   throw new Error("ابتدا وارد حساب مدیر شو.");
+
+  let imageUrl=null;
+  if(file){
+   if(!file.type.startsWith("image/"))throw new Error("فقط عکس انتخاب کن.");
+   const ext=file.name.split(".").pop().replace(/[^a-zA-Z0-9]/g,"");
+   const path=Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
+   const {error:uploadError}=await db.storage.from("product-images")
+    .upload(path,file,{upsert:false});
+   if(uploadError)throw uploadError;
+   imageUrl=db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+  }
+
+  let result;
+  if(editingId){
+   const old=products.find(p=>Number(p.id)===editingId);
+   result=await db.from("products").update({
+    name,price,image_url:imageUrl||old.image_url
+   }).eq("id",editingId);
+  }else{
+   result=await db.from("products").insert({
+    name,price,image_url:imageUrl
+   });
+  }
+  if(result.error)throw result.error;
+  cancelEdit();
+  msg.textContent="محصول با موفقیت ذخیره شد ❤️";
+  await loadProducts();
+ }catch(e){
+  msg.textContent="خطا: "+(e.message||"ذخیره انجام نشد.");
+ }
+}
+
+async function deleteProduct(id){
+ if(!confirm("این محصول حذف شود؟"))return;
+ try{
+  const {data}=await db.auth.getSession();
+  if(!data.session||data.session.user.id!==ADMIN_ID)
+   throw new Error("دسترسی مدیر تأیید نشد.");
+  const {error}=await db.from("products").delete().eq("id",id);
+  if(error)throw error;
+  await loadProducts();
+ }catch(e){
+  alert("خطا در حذف محصول: "+e.message);
+ }
+}
+
+db.auth.onAuthStateChange((event,session)=>{
+ if(!session){
+  document.getElementById("adminPanel").classList.add("hidden");
+  document.getElementById("loginBox").classList.remove("hidden");
+ }
+});
+
 loadProducts();
+checkSession();
 </script>
 </body>
 </html>
