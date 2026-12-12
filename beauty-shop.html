@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Beauty Shop</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,Arial;background:#fff7fa;color:#44313a}
+header{background:#e879a5;color:white;text-align:center;padding:25px 12px}
+header h1{margin:0 0 10px;font-size:30px}
+nav{background:white;padding:14px;text-align:center;position:sticky;top:0;box-shadow:0 2px 8px #ddd}
+nav a{color:#bd4779;text-decoration:none;margin:0 12px;font-weight:bold}
+.hero{text-align:center;padding:35px 15px;background:#ffe5ef}
+.hero h2{color:#bd4779}
+.container{max-width:1000px;margin:auto;padding:20px}
+.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:18px}
+.product{background:white;border-radius:15px;padding:18px;text-align:center;box-shadow:0 3px 12px #ead5df}
+.emoji{font-size:55px}
+.price{color:#c34d7e;font-weight:bold;margin:12px}
+button{background:#d95f91;color:white;border:0;padding:11px 17px;border-radius:9px;cursor:pointer;font-family:inherit}
+button:hover{background:#bd4779}
+section{margin-top:30px}
+.cart-item{background:white;padding:12px;border-radius:10px;margin:10px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.small-btn{padding:6px 11px;margin:2px}
+input,textarea{width:100%;padding:12px;margin:8px 0 15px;border:1px solid #e5b6ca;border-radius:8px;font-family:inherit}
+textarea{min-height:90px}
+form{background:white;padding:20px;border-radius:14px}
+footer{text-align:center;background:#e879a5;color:white;padding:20px;margin-top:35px}
+</style>
+</head>
+<body>
+<header>
+<h1>Beauty Shop 💗</h1>
+<p>زیبایی تو، انتخاب ماست</p>
+</header>
+<nav>
+<a href="#products">محصولات</a>
+<a href="#cart">سبد خرید</a>
+<a href="#checkout">ثبت سفارش</a>
+</nav>
+<div class="hero">
+<h2>به فروشگاه زیبایی خوش آمدید</h2>
+<p>محصولات آرایشی مورد علاقه‌ات را انتخاب کن 🌸</p>
+</div>
+<div class="container">
+<section id="products">
+<h2>محصولات ما 💄</h2>
+<div class="products">
+<div class="product">
+<div class="emoji">💄</div><h3>رژ لب</h3><p>رنگ زیبا و جذاب</p>
+<div class="price">۲۵۰,۰۰۰ تومان</div>
+<button onclick="addToCart('رژ لب',250000)">افزودن به سبد</button>
+</div>
+<div class="product">
+<div class="emoji">🧴</div><h3>کرم پودر</h3><p>پوشش یکدست و زیبا</p>
+<div class="price">۴۵۰,۰۰۰ تومان</div>
+<button onclick="addToCart('کرم پودر',450000)">افزودن به سبد</button>
+</div>
+<div class="product">
+<div class="emoji">🌸</div><h3>رژگونه</h3><p>لطافت و زیبایی چهره</p>
+<div class="price">۳۲۰,۰۰۰ تومان</div>
+<button onclick="addToCart('رژگونه',320000)">افزودن به سبد</button>
+</div>
+<div class="product">
+<div class="emoji">👁️</div><h3>ریمل</h3><p>مژه‌هایی زیباتر</p>
+<div class="price">۲۸۰,۰۰۰ تومان</div>
+<button onclick="addToCart('ریمل',280000)">افزودن به سبد</button>
+</div>
+</div>
+</section>
+<section id="cart">
+<h2>🛒 سبد خرید شما</h2>
+<div id="cartItems">سبد خرید خالی است.</div>
+<h3 id="total">مبلغ کل: ۰ تومان</h3>
+</section>
+<section id="checkout">
+<h2>ثبت سفارش 💗</h2>
+<form onsubmit="submitOrder(event)">
+<label>نام و نام خانوادگی</label>
+<input id="customerName" type="text" required placeholder="نام خود را وارد کنید">
+<label>شماره موبایل</label>
+<input id="customerPhone" type="tel" required placeholder="مثلاً 09123456789">
+<label>آدرس کامل</label>
+<textarea id="customerAddress" required placeholder="آدرس محل دریافت سفارش"></textarea>
+<button type="submit">ارسال سفارش به واتساپ</button>
+</form>
+</section>
+</div>
+<footer><p>Beauty Shop 💗</p><p>زیبایی از اینجا شروع می‌شود</p></footer>
+<script>
+let cart=[];
+function addToCart(name,price){
+let item=cart.find(p=>p.name===name);
+if(item){item.quantity++;}else{cart.push({name:name,price:price,quantity:1});}
+renderCart();
+document.getElementById("cart").scrollIntoView({behavior:"smooth"});
+}
+function renderCart(){
+let area=document.getElementById("cartItems");
+let total=0;area.innerHTML="";
+if(cart.length===0){area.textContent="سبد خرید خالی است.";}
+else{
+cart.forEach((item,index)=>{
+total+=item.price*item.quantity;
+let div=document.createElement("div");div.className="cart-item";
+let info=document.createElement("span");
+info.textContent=item.name+" - "+item.price.toLocaleString("fa-IR")+" تومان";
+let controls=document.createElement("div");
+let minus=document.createElement("button");minus.className="small-btn";minus.textContent="−";
+minus.onclick=()=>changeQuantity(index,-1);
+let count=document.createElement("span");count.textContent=" "+item.quantity+" ";
+let plus=document.createElement("button");plus.className="small-btn";plus.textContent="+";
+plus.onclick=()=>changeQuantity(index,1);
+let remove=document.createElement("button");remove.className="small-btn";remove.textContent="حذف";
+remove.onclick=()=>removeItem(index);
+controls.append(minus,count,plus,remove);div.append(info,controls);area.appendChild(div);
+});
+}
+document.getElementById("total").textContent="مبلغ کل: "+total.toLocaleString("fa-IR")+" تومان";
+}
+function changeQuantity(index,amount){
+cart[index].quantity+=amount;if(cart[index].quantity<=0){cart.splice(index,1);}renderCart();
+}
+function removeItem(index){cart.splice(index,1);renderCart();}
+function submitOrder(event){
+event.preventDefault();
+if(cart.length===0){alert("ابتدا محصولی به سبد خرید اضافه کن.");return;}
+let name=document.getElementById("customerName").value.trim();
+let phone=document.getElementById("customerPhone").value.trim();
+let address=document.getElementById("customerAddress").value.trim();
+phone=phone.replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[\s-]/g,"");
+if(!/^09[0-9]{9}$/.test(phone)){alert("شماره موبایل باید ۱۱ رقم باشد و با ۰۹ شروع شود.");return;}
+let total=cart.reduce((sum,item)=>sum+item.price*item.quantity,0);
+let summary=cart.map(item=>item.name+" × "+item.quantity).join("، ");
+let message="سلام، سفارش جدید از سایت Beauty Shop 💗\n"+
+"نام مشتری: "+name+"\n"+"شماره مشتری: "+phone+"\n"+
+"آدرس: "+address+"\n"+"محصولات: "+summary+"\n"+
+"مبلغ کل: "+total.toLocaleString("fa-IR")+" تومان";
+let whatsapp="989381583275";
+let url="https://wa.me/"+whatsapp+"?text="+encodeURIComponent(message);
+window.open(url,"_blank");
+}
+renderCart();
+</script>
+</body>
+</html>
