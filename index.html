@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Beauty Shop</title>
+<title>Panah Beauty | پناه بیوتی</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
@@ -29,12 +29,12 @@ footer{text-align:center;padding:25px;color:#888}
 <body>
 
 <header>
-<h1>🌸 Beauty Shop 🌸</h1>
+<h1>🌸 پناه بیوتی 🌸</h1>
 <p>زیبایی تو، انتخاب ما</p>
 </header>
 
 <main>
-<h2>محصولات فروشگاه</h2>
+<h2>محصولات پناه بیوتی</h2>
 <div id="products" class="products">در حال دریافت محصولات...</div>
 
 <section class="cart">
@@ -52,10 +52,10 @@ footer{text-align:center;padding:25px;color:#888}
 </section>
 
 <section class="admin hidden" id="adminSection">
-<h2>🔐 مدیریت فروشگاه</h2>
+<h2>🔐 مدیریت پناه بیوتی</h2>
 
 <div id="loginBox">
-<p>ورود مدیر فروشگاه</p>
+<p>ورود مدیر پناه بیوتی</p>
 <input id="email" type="email" placeholder="ایمیل مدیر">
 <input id="password" type="password" placeholder="رمز عبور">
 <button onclick="login()">ورود به پنل مدیریت</button>
@@ -89,7 +89,7 @@ footer{text-align:center;padding:25px;color:#888}
 </section>
 </main>
 
-<footer>Beauty Shop 💗</footer>
+<footer>Panah Beauty | پناه بیوتی 💗</footer>
 
 <script>
 const SUPABASE_URL = "https://hopdcsddunxrzxlsgngv.supabase.co";
@@ -175,7 +175,7 @@ function submitOrder(){
  if(!name||!phone||!address){alert("لطفاً همه اطلاعات را وارد کنید.");return;}
  if(!/^09\d{9}$/.test(phone)){alert("شماره موبایل را درست وارد کنید.");return;}
 
- let order="سلام، سفارش جدید دارم 🌸\n";
+ let order="سلام، سفارش جدید از پناه بیوتی دارم 🌸\n";
  order+="نام: "+name+"\nشماره: "+phone+"\nآدرس: "+address+"\n\n";
 
  cart.forEach(p=>{
