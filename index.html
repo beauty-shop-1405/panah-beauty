@@ -18,12 +18,15 @@ input{width:100%;padding:12px;margin:7px 0;border:1px solid #ddd;border-radius:8
 .card,.cart,.checkout,.admin,.password-box{background:white;border-radius:14px;padding:14px;margin-top:18px;box-shadow:0 2px 10px #0001}
 .card{text-align:center}
 .card img{width:100%;height:155px;object-fit:contain;border-radius:10px}
-.price{color:#c45c83;font-weight:bold}
-.cart-item{padding:9px;border-bottom:1px solid #eee}
+.price{color:#c45c83;font-weight:bold;font-size:16px}
+.old-price{color:#999;text-decoration:line-through;font-size:13px}
+.discount{display:inline-block;background:#ffe1eb;color:#c12d65;padding:5px 9px;border-radius:20px;font-size:12px;margin:5px}
+.cart-item{padding:9px;border-bottom:1px solid #eee;line-height:2}
 .admin{border:2px solid #e88eae}
 .password-box{border:1px solid #e88eae}
 .hidden{display:none!important}
 footer{text-align:center;padding:25px;color:#888}
+label{display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -35,12 +38,15 @@ footer{text-align:center;padding:25px;color:#888}
 
 <main>
 <h2>محصولات پناه بیوتی</h2>
+
+<input id="search" type="search" placeholder="🔍 جست‌وجوی نام محصول..." oninput="renderProducts()">
+
 <div id="products" class="products">در حال دریافت محصولات...</div>
 
 <section class="cart">
 <h2>🛍️ سبد خرید</h2>
 <div id="cart">سبد خرید خالی است.</div>
-<p>مبلغ کل: <strong id="total">۰</strong> تومان</p>
+<p>مبلغ کل: <strong id="total">۰ ریال</strong></p>
 </section>
 
 <section class="checkout">
@@ -75,7 +81,10 @@ footer{text-align:center;padding:25px;color:#888}
 
 <h3>افزودن یا ویرایش محصول</h3>
 <input id="productName" placeholder="نام محصول">
-<input id="productPrice" type="number" placeholder="قیمت به تومان">
+<label>قیمت محصول به ریال:</label>
+<input id="productPrice" type="number" min="1" placeholder="مثلاً 25000000">
+<label>درصد تخفیف (از صفر تا ۱۰۰):</label>
+<input id="productDiscount" type="number" min="0" max="100" value="0" placeholder="مثلاً ۲۰">
 <label>عکس محصول از گوشی:</label>
 <input id="productImage" type="file" accept="image/*">
 <button onclick="saveProduct()">ذخیره محصول</button>
@@ -112,38 +121,79 @@ function safe(v){
  })[c]);
 }
 
+function money(value){
+ return Math.round(Number(value)||0).toLocaleString("fa-IR")+" ریال";
+}
+
+function discountPercent(p){
+ return Math.min(100,Math.max(0,Number(p.discount_percent)||0));
+}
+
+function finalPrice(p){
+ const price=Number(p.price)||0;
+ return Math.round(price*(1-discountPercent(p)/100));
+}
+
 async function loadProducts(){
  const box=document.getElementById("products");
  try{
   const {data,error}=await db.from("products")
    .select("*").order("created_at",{ascending:false});
   if(error)throw error;
+
   products=data||[];
-  if(!products.length){
-   box.innerHTML="هنوز محصولی اضافه نشده است.";
-  }else{
-   box.innerHTML=products.map(p=>`
-    <div class="card">
-     ${p.image_url?`<img src="${safe(p.image_url)}" alt="${safe(p.name)}">`:""}
-     <h3>${safe(p.name)}</h3>
-     <p class="price">${Number(p.price).toLocaleString("fa-IR")} تومان</p>
-     <button onclick="addToCart(${Number(p.id)})">افزودن به سبد خرید</button>
-    </div>
-   `).join("");
-  }
+  renderProducts();
   showCart();
   showAdminProducts();
  }catch(e){
-  box.innerHTML="خطا در دریافت محصولات.";
+  box.innerHTML="خطا در دریافت محصولات. لطفاً اتصال را بررسی کن.";
+  console.error(e);
  }
+}
+
+function renderProducts(){
+ const box=document.getElementById("products");
+ const search=document.getElementById("search").value.trim().toLowerCase();
+
+ const filtered=products.filter(p=>
+  String(p.name||"").toLowerCase().includes(search)
+ );
+
+ if(!filtered.length){
+  box.innerHTML="محصولی با این نام پیدا نشد.";
+  return;
+ }
+
+ box.innerHTML=filtered.map(p=>{
+  const percent=discountPercent(p);
+  const price=Number(p.price)||0;
+  const discounted=finalPrice(p);
+
+  return `
+   <div class="card">
+    ${p.image_url?`<img src="${safe(p.image_url)}" alt="${safe(p.name)}">`:""}
+    <h3>${safe(p.name)}</h3>
+    ${percent>0?`
+     <span class="discount">${percent.toLocaleString("fa-IR")}٪ تخفیف</span>
+     <p class="old-price">${money(price)}</p>
+     <p class="price">${money(discounted)}</p>
+    `:`
+     <p class="price">${money(price)}</p>
+    `}
+    <button onclick="addToCart(${Number(p.id)})">افزودن به سبد خرید</button>
+   </div>
+  `;
+ }).join("");
 }
 
 function addToCart(id){
  const p=products.find(x=>Number(x.id)===id);
  if(!p)return;
+
  const item=cart.find(x=>Number(x.id)===id);
  if(item)item.quantity++;
  else cart.push({...p,quantity:1});
+
  showCart();
 }
 
@@ -154,16 +204,27 @@ function removeItem(id){
 
 function showCart(){
  const box=document.getElementById("cart");
- if(!cart.length)box.innerHTML="سبد خرید خالی است.";
- else box.innerHTML=cart.map(p=>`
-  <div class="cart-item">
-   ${safe(p.name)} × ${p.quantity}
-   <button onclick="removeItem(${Number(p.id)})">حذف</button>
-   ${(Number(p.price)*p.quantity).toLocaleString("fa-IR")} تومان
-  </div>
- `).join("");
- const total=cart.reduce((s,p)=>s+Number(p.price)*p.quantity,0);
- document.getElementById("total").textContent=total.toLocaleString("fa-IR");
+
+ if(!cart.length){
+  box.innerHTML="سبد خرید خالی است.";
+ }else{
+  box.innerHTML=cart.map(p=>{
+   const price=finalPrice(p);
+   const percent=discountPercent(p);
+
+   return `
+    <div class="cart-item">
+     <b>${safe(p.name)}</b> × ${p.quantity}<br>
+     ${percent>0?`<span class="old-price">${money(Number(p.price)*p.quantity)}</span><br>`:""}
+     قیمت: ${money(price*p.quantity)}
+     <button onclick="removeItem(${Number(p.id)})">حذف</button>
+    </div>
+   `;
+  }).join("");
+ }
+
+ const total=cart.reduce((s,p)=>s+finalPrice(p)*p.quantity,0);
+ document.getElementById("total").textContent=money(total);
 }
 
 function submitOrder(){
@@ -180,11 +241,11 @@ function submitOrder(){
 
  cart.forEach(p=>{
   order+=p.name+" × "+p.quantity+" = "+
-  (Number(p.price)*p.quantity).toLocaleString("fa-IR")+" تومان\n";
+  money(finalPrice(p)*p.quantity)+"\n";
  });
 
- const total=cart.reduce((s,p)=>s+Number(p.price)*p.quantity,0);
- order+="\nمبلغ کل: "+total.toLocaleString("fa-IR")+" تومان";
+ const total=cart.reduce((s,p)=>s+finalPrice(p)*p.quantity,0);
+ order+="\nمبلغ کل: "+money(total);
 
  window.open("https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(order),"_blank");
 }
@@ -283,9 +344,17 @@ function showAdminProducts(){
  if(!box||!IS_ADMIN_PAGE||
  document.getElementById("adminPanel").classList.contains("hidden"))return;
 
+ if(!products.length){
+  box.innerHTML="هنوز محصولی ثبت نشده است.";
+  return;
+ }
+
  box.innerHTML=products.map(p=>`
   <div class="cart-item">
-   <b>${safe(p.name)}</b> - ${Number(p.price).toLocaleString("fa-IR")} تومان
+   <b>${safe(p.name)}</b><br>
+   قیمت: ${money(p.price)}<br>
+   تخفیف: ${discountPercent(p).toLocaleString("fa-IR")}٪<br>
+   قیمت نهایی: ${money(finalPrice(p))}
    <button onclick="editProduct(${Number(p.id)})">ویرایش</button>
    <button onclick="deleteProduct(${Number(p.id)})">حذف</button>
   </div>
@@ -299,13 +368,17 @@ function editProduct(id){
  editingId=id;
  document.getElementById("productName").value=p.name;
  document.getElementById("productPrice").value=p.price;
+ document.getElementById("productDiscount").value=discountPercent(p);
  document.getElementById("adminMessage").textContent="در حال ویرایش: "+p.name;
+
+ window.scrollTo({top:document.getElementById("productName").offsetTop-100,behavior:"smooth"});
 }
 
 function cancelEdit(){
  editingId=null;
  document.getElementById("productName").value="";
  document.getElementById("productPrice").value="";
+ document.getElementById("productDiscount").value="0";
  document.getElementById("productImage").value="";
  document.getElementById("adminMessage").textContent="";
 }
@@ -314,10 +387,16 @@ async function saveProduct(){
  const msg=document.getElementById("adminMessage");
  const name=document.getElementById("productName").value.trim();
  const price=Number(document.getElementById("productPrice").value);
+ const discount=Number(document.getElementById("productDiscount").value);
  const file=document.getElementById("productImage").files[0];
 
- if(!name||!price||price<1){
+ if(!name||!Number.isFinite(price)||price<1){
   msg.textContent="نام و قیمت محصول را درست وارد کن.";
+  return;
+ }
+
+ if(!Number.isFinite(discount)||discount<0||discount>100){
+  msg.textContent="درصد تخفیف باید بین صفر تا ۱۰۰ باشد.";
   return;
  }
 
@@ -334,7 +413,7 @@ async function saveProduct(){
   if(file){
    if(!file.type.startsWith("image/"))throw new Error("فقط عکس انتخاب کن.");
 
-   const ext=file.name.split(".").pop().replace(/[^a-zA-Z0-9]/g,"");
+   const ext=file.name.split(".").pop().replace(/[^a-zA-Z0-9]/g,"")||"jpg";
    const path=Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
 
    const {error:uploadError}=await db.storage.from("product-images")
@@ -349,14 +428,21 @@ async function saveProduct(){
 
   if(editingId){
    const old=products.find(p=>Number(p.id)===editingId);
+   if(!old)throw new Error("محصول برای ویرایش پیدا نشد.");
 
    result=await db.from("products").update({
-    name,price,image_url:imageUrl||old.image_url
+    name,
+    price,
+    discount_percent:discount,
+    image_url:imageUrl||old.image_url
    }).eq("id",editingId);
 
   }else{
    result=await db.from("products").insert({
-    name,price,image_url:imageUrl
+    name,
+    price,
+    discount_percent:discount,
+    image_url:imageUrl
    });
   }
 
@@ -405,4 +491,5 @@ loadProducts();
 checkSession();
 </script>
 </body>
-</html>
+ </html>
+ 
